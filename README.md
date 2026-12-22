@@ -92,7 +92,7 @@ O CSV fica ao lado da exportação, com o mesmo nome e o final `.sku-unicos.csv`
 - Não entra na sua conta da Shopee. Você baixa a exportação.
 - Não lê a exportação em outro idioma. Os títulos das colunas precisam estar em português.
 - Não calcula receita, taxa nem margem. Só unidades de pedidos pagos.
-- Não adivinha. Se falta uma coluna, ou se a linha do anúncio não bate com a soma das variações, ele para, diz o motivo em uma linha e não grava o CSV.
+- Não adivinha. Se falta uma coluna, ou se as unidades de uma linha não são um número inteiro, ele para, diz o motivo em uma linha e não grava o CSV.
 - Não junta SKUs escritos de forma diferente. `BONE-01` e `bone-01` são dois SKUs.
 - Não controla o Excel. Ao abrir o CSV, o Excel tira os zeros à esquerda de um SKU que só tem números.
 
@@ -105,6 +105,8 @@ São três regras:
 3. Os anúncios do mesmo SKU viram uma linha. As unidades somam. O ID é o do anúncio que está no ar. Se há mais de um no ar, ou nenhum, é o do que mais vendeu.
 
 Um anúncio sem nenhum SKU fica em uma linha própria, com o nome `(sem SKU)`, e o resumo avisa.
+
+A linha `(diferença no anúncio)` traz as unidades que estão na linha do anúncio e em nenhuma variação. Se a linha do anúncio tem menos que a soma, valem as variações, e nos dois casos o resumo avisa.
 
 Para rodar os testes: `python -m unittest`
 

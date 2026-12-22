@@ -26,7 +26,9 @@ O script imprime o resumo. Passe para a pessoa:
 - as linhas lidas da planilha
 - a quantidade de SKUs
 - o total de unidades pagas
-- o aviso de anúncios sem SKU, se aparecer
+- cada linha que começa com `Atenção:`, se aparecer
+
+No CSV, a linha `(diferença no anúncio)` traz as unidades que estão na linha do anúncio e em nenhuma variação. A linha `(sem SKU)` é um anúncio que não tem SKU na Shopee.
 
 ## Passo 4: diga onde está o CSV
 

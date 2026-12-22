@@ -92,7 +92,7 @@ The CSV goes beside the export, with the same name and the ending `.sku-unicos.c
 - It does not enter your Shopee account. You download the export.
 - It does not read the export in another language. The column titles must be in Portuguese.
 - It does not calculate revenue, fees or margin. Only units of paid orders.
-- It does not guess. If a column is missing, or if the listing row does not match the sum of its variations, it stops, gives the reason in one line and writes no CSV.
+- It does not guess. If a column is missing, or if the units of a row are not a whole number, it stops, gives the reason in one line and writes no CSV.
 - It does not merge SKUs with different spelling. `BONE-01` and `bone-01` are two SKUs.
 - It does not control Excel. When Excel opens the CSV, it removes the leading zeros of a SKU that has only digits.
 
@@ -105,6 +105,8 @@ There are three rules:
 3. The listings of one SKU become one row. The units add. The ID is the one of the live listing. If more than one is live, or none, it is the one that sold most.
 
 A listing with no SKU at all gets its own row, with the name `(sem SKU)`, and the summary says so.
+
+The row `(diferença no anúncio)`, "difference in the listing", holds the units that are in the listing row and in no variation. If the listing row has less than the sum, the variations count, and in both cases the summary says so.
 
 To run the tests: `python -m unittest`
 

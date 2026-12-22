@@ -36,6 +36,9 @@ LINHAS = [
     linha(ID_L4, 2, variacao="503", sku_pai="MEIA-01"),
 ]
 
+PAI_MAIOR = [linha("77", 9), linha("77", 4, variacao="1", sku="A")]
+PAI_MENOR = [linha("78", 3), linha("78", 4, variacao="1", sku="A")]
+
 
 def por_sku(linhas):
     return {s.sku: s for s in consolidar(linhas)}
@@ -114,12 +117,16 @@ class Consolidar(unittest.TestCase):
         linhas = [linha("1", 4), linha("2", 3)]
         self.assertEqual([(s.unidades, s.id_anuncio) for s in consolidar(linhas)], [(4, "1"), (3, "2")])
 
-    def test_stops_when_the_parent_is_not_the_sum(self):
-        linhas = [linha("77", 9), linha("77", 4, variacao="1", sku="A")]
-        with self.assertRaises(ExportacaoInvalida) as e:
-            consolidar(linhas)
-        for parte in ("77", "9", "4"):
-            self.assertIn(parte, str(e.exception))
+    def test_parent_larger_than_the_sum_adds_a_row_with_the_difference(self):
+        self.assertEqual(consolidar(PAI_MAIOR), [("(diferença no anúncio)", 5, "77"), ("A", 4, "77")])
+
+    def test_parent_smaller_than_the_sum_adds_no_row(self):
+        self.assertEqual(consolidar(PAI_MENOR), [("A", 4, "78")])
+
+    def test_each_listing_keeps_its_own_difference_row(self):
+        outro = [linha("79", 3), linha("79", 1, variacao="1", sku="A")]
+        self.assertEqual(consolidar(PAI_MAIOR + outro), [
+            ("A", 5, "77"), ("(diferença no anúncio)", 5, "77"), ("(diferença no anúncio)", 2, "79")])
 
     def test_stops_on_a_repeated_row(self):
         with self.assertRaises(ExportacaoInvalida):
@@ -157,12 +164,18 @@ class LerExportacao(ComPasta):
         self.assertIn(UNIDADES, str(e.exception))
 
     def test_units_that_are_not_a_whole_number_stop_with_the_row(self):
-        for valor in ("1.234", "1,234", "-", "", "abc", -1, 2.5):
+        for valor in ("1.5", "12,34", "1.2345", "1234.567", "1.234 ,5", "-", "", "abc", -1, 2.5, 1.234):
             with self.subTest(valor=valor):
                 dados = tabela([linha("1", 5, sku_pai="A"), linha("2", valor, sku_pai="B")])
                 with self.assertRaises(ExportacaoInvalida) as e:
                     ler_exportacao(self.planilha(dados))
                 self.assertIn("linha 3", str(e.exception))
+
+    def test_text_with_a_thousands_separator_is_a_whole_number(self):
+        for texto, valor in (("1.234", 1234), ("1,234", 1234), ("12.345.678", 12345678)):
+            with self.subTest(texto=texto):
+                linhas = ler_exportacao(self.planilha(tabela([linha("1", texto, sku_pai="A")])))
+                self.assertEqual(linhas, [linha("1", valor, sku_pai="A")])
 
     def test_row_without_listing_id_stops(self):
         dados = tabela([linha("1", 5, sku_pai="A"), linha("", 5, sku_pai="Total")])
@@ -236,6 +249,20 @@ class LinhaDeComando(ComPasta):
     def test_listings_with_no_sku_are_announced(self):
         _, saida, _ = self.rodar(self.planilha(tabela([linha("1", 4), linha("2", 3)])))
         self.assertIn("2 anúncios sem SKU", saida)
+
+    def test_parent_larger_than_the_sum_is_a_warning(self):
+        codigo, saida, erro = self.rodar(self.planilha(tabela(PAI_MAIOR)))
+        self.assertEqual((codigo, erro), (0, ""))
+        self.assertIn("SKUs: 1\nUnidades pagas: 9 ", saida)
+        self.assertIn("Atenção: no anúncio 77, a linha do anúncio tem 9 unidades e as variações somam 4. "
+                      'A diferença está na linha "(diferença no anúncio)".\n', saida)
+
+    def test_parent_smaller_than_the_sum_is_a_warning(self):
+        codigo, saida, erro = self.rodar(self.planilha(tabela(PAI_MENOR)))
+        self.assertEqual((codigo, erro), (0, ""))
+        self.assertIn("SKUs: 1\nUnidades pagas: 4 ", saida)
+        self.assertIn("Atenção: no anúncio 78, a linha do anúncio tem 3 unidades e as variações somam 4. "
+                      "Usei a soma das variações.\n", saida)
 
     def test_errors_are_one_line_and_exit_2(self):
         boa = self.planilha(tabela(LINHAS))

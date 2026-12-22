@@ -30,6 +30,8 @@ COLUNAS = (ANUNCIO, VARIACAO, SKU_VARIACAO, SKU_PAI, STATUS, UNIDADES)
 VAZIOS = ("", "-")  # a Shopee escreve "-" em uma célula sem valor
 NO_AR = "normal"  # qualquer outro status conta como fora do ar
 SEM_SKU = "(sem SKU)"
+DIFERENCA = "(diferença no anúncio)"
+COM_MILHAR = re.compile(r"[0-9]{1,3}([.,][0-9]{3})+")
 
 
 class ExportacaoInvalida(Exception):
@@ -38,6 +40,10 @@ class ExportacaoInvalida(Exception):
 
 class ColunaAusente(ExportacaoInvalida):
     """Falta pelo menos uma das colunas que o script lê."""
+
+
+class NumeroQuebrado(str):
+    """Uma célula numérica com casas decimais. Aqui, "1.234" não é mil duzentos e trinta e quatro."""
 
 
 class Sku(NamedTuple):
@@ -68,14 +74,20 @@ def ler_exportacao(caminho: str) -> list[dict]:
         linha = {coluna: celulas.get(posicao[coluna], "") for coluna in COLUNAS}
         if _vazio(linha[ANUNCIO]):
             raise ExportacaoInvalida(f'A linha {numero} da planilha não tem "{ANUNCIO}".')
-        unidades = linha[UNIDADES]
-        if not (unidades.isascii() and unidades.isdigit()):
-            valor = " ".join(unidades.split())  # a mensagem fica em uma linha só
-            raise ExportacaoInvalida(
-                f'Na linha {numero} da planilha, "{UNIDADES}" não é um número inteiro: "{valor}".')
-        linha[UNIDADES] = int(unidades)
+        linha[UNIDADES] = _inteiro(linha[UNIDADES], numero)
         resultado.append(linha)
     return resultado
+
+
+def _inteiro(texto, numero_da_linha):
+    # Unidades são inteiras: em um texto como "1.234" ou "1,234", o separador é de milhar.
+    if COM_MILHAR.fullmatch(texto) and not isinstance(texto, NumeroQuebrado):
+        texto = texto.replace(".", "").replace(",", "")
+    if not (texto.isascii() and texto.isdigit()):
+        valor = " ".join(texto.split())  # a mensagem fica em uma linha só
+        raise ExportacaoInvalida(
+            f'Na linha {numero_da_linha} da planilha, "{UNIDADES}" não é um número inteiro: "{valor}".')
+    return int(texto)
 
 
 def _localizar_colunas(cabecalho):
@@ -121,7 +133,7 @@ def _linhas_da_primeira_aba(caminho):
         celulas, posicao = {}, -1
         for celula in linha.findall("{*}c"):
             posicao = _posicao(celula.get("r")) if celula.get("r") else posicao + 1
-            valor = _valor(celula, textos).strip()
+            valor = _valor(celula, textos)
             if valor:
                 celulas[posicao] = valor
         if celulas:
@@ -144,10 +156,10 @@ def _texto(no):
 def _valor(celula, textos):
     tipo = celula.get("t", "n")
     if tipo == "inlineStr":
-        return "".join(_texto(no) for no in celula.findall("{*}is"))
-    bruto = celula.findtext("{*}v") or ""
+        return "".join(_texto(no) for no in celula.findall("{*}is")).strip()
+    bruto = (celula.findtext("{*}v") or "").strip()
     if tipo == "s" and bruto:
-        return textos[int(bruto)]
+        return textos[int(bruto)].strip()
     if tipo == "n" and bruto:
         # Um ID pode vir como 1.2345678901E10. Um número com casas decimais fica como está.
         try:
@@ -156,6 +168,7 @@ def _valor(celula, textos):
             return bruto
         if numero == numero.to_integral_value():
             return str(int(numero))
+        return NumeroQuebrado(bruto)
     return bruto
 
 
@@ -163,13 +176,8 @@ def _valor(celula, textos):
 
 def consolidar(linhas: list[dict]) -> list[Sku]:
     """Uma linha por SKU, do mais vendido para o menos vendido."""
-    anuncios = {}
-    for linha in linhas:
-        anuncios.setdefault(linha[ANUNCIO], []).append(linha)
-
     grupos = {}  # chave do SKU -> {id do anúncio: [está no ar, unidades]}
-    for id_anuncio, do_anuncio in anuncios.items():
-        pai, contadas = _separar_pai(id_anuncio, do_anuncio)
+    for id_anuncio, pai, contadas in _por_anuncio(linhas):
         for linha in contadas:
             # Regra 2: a variação sem SKU usa o SKU do pai.
             sku = _primeiro_preenchido(linha[SKU_VARIACAO], linha[SKU_PAI], pai.get(SKU_PAI))
@@ -179,6 +187,10 @@ def consolidar(linhas: list[dict]) -> list[Sku]:
             parcial = grupos.setdefault(chave, {}).setdefault(id_anuncio, [False, 0])
             parcial[0] = parcial[0] or status.casefold() == NO_AR
             parcial[1] += linha[UNIDADES]
+        diferenca = pai.get(UNIDADES, 0) - _somar(contadas)
+        if diferenca > 0:
+            # O pai tem vendas que nenhuma variação explica. Sem esta linha, o total ficaria menor.
+            grupos[(DIFERENCA, id_anuncio)] = {id_anuncio: [False, diferenca]}
 
     skus = []
     for (sku, _), parciais in grupos.items():
@@ -187,6 +199,22 @@ def consolidar(linhas: list[dict]) -> list[Sku]:
         id_escolhido = max(parciais, key=parciais.get)
         skus.append(Sku(sku, sum(unidades for _, unidades in parciais.values()), id_escolhido))
     return sorted(skus, key=lambda s: -s.unidades)
+
+
+def divergencias(linhas: list[dict]) -> list[tuple]:
+    """-> (id do anúncio, unidades do pai, soma das variações) de cada pai que não bate com a soma."""
+    return [(id_anuncio, pai[UNIDADES], _somar(contadas))
+            for id_anuncio, pai, contadas in _por_anuncio(linhas)
+            if pai and pai[UNIDADES] != _somar(contadas)]
+
+
+def _por_anuncio(linhas):
+    """-> (id do anúncio, linha do pai ou {}, linhas que contam) de cada anúncio."""
+    anuncios = {}
+    for linha in linhas:
+        anuncios.setdefault(linha[ANUNCIO], []).append(linha)
+    for id_anuncio, do_anuncio in anuncios.items():
+        yield id_anuncio, *_separar_pai(id_anuncio, do_anuncio)
 
 
 def _separar_pai(id_anuncio, linhas):
@@ -200,13 +228,11 @@ def _separar_pai(id_anuncio, linhas):
 
     pai = por_variacao.pop("", {})
     variacoes = list(por_variacao.values())
-    if not variacoes:
-        return pai, [pai]
-    soma = sum(linha[UNIDADES] for linha in variacoes)
-    if pai and pai[UNIDADES] != soma:
-        raise ExportacaoInvalida(
-            f"No anúncio {id_anuncio}, a linha do pai tem {pai[UNIDADES]} unidades e as variações somam {soma}.")
-    return pai, variacoes
+    return pai, variacoes or [pai]
+
+
+def _somar(linhas):
+    return sum(linha[UNIDADES] for linha in linhas)
 
 
 def _vazio(texto):
@@ -229,14 +255,19 @@ def gravar_csv(skus: list[Sku], destino: str) -> None:
 
 def _resumo(linhas, skus, destino):
     total = sum(s.unidades for s in skus)
-    soma_simples = sum(linha[UNIDADES] for linha in linhas)
-    partes = [f"Linhas lidas: {len(linhas)}", f"SKUs: {len(skus)}", f"Unidades pagas: {total}"]
+    soma_simples = _somar(linhas)
+    com_sku = sum(s.sku not in (SEM_SKU, DIFERENCA) for s in skus)
+    partes = [f"Linhas lidas: {len(linhas)}", f"SKUs: {com_sku}", f"Unidades pagas: {total}"]
     if soma_simples != total:
         partes[-1] += f" (a soma simples da coluna daria {soma_simples})"
     sem_sku = sum(s.sku == SEM_SKU for s in skus)
     if sem_sku:
         nome = "anúncio" if sem_sku == 1 else "anúncios"
         partes.append(f'Atenção: {sem_sku} {nome} sem SKU. No CSV, a linha tem o nome "{SEM_SKU}".')
+    for id_anuncio, do_pai, soma in divergencias(linhas):
+        fim = f'A diferença está na linha "{DIFERENCA}".' if do_pai > soma else "Usei a soma das variações."
+        partes.append(f"Atenção: no anúncio {id_anuncio}, a linha do anúncio tem {do_pai} unidades "
+                      f"e as variações somam {soma}. {fim}")
     partes.append(f"CSV: {destino}")
     return "\n".join(partes)
 
