@@ -31,7 +31,8 @@ VAZIOS = ("", "-")  # a Shopee escreve "-" em uma célula sem valor
 NO_AR = "normal"  # qualquer outro status conta como fora do ar
 SEM_SKU = "(sem SKU)"
 DIFERENCA = "(diferença no anúncio)"
-COM_MILHAR = re.compile(r"[0-9]{1,3}([.,][0-9]{3})+")
+# "1.234" ou "1,234". Não mistura os dois separadores e não começa com zero: "1.234,567" é um decimal.
+COM_MILHAR = re.compile(r"[1-9][0-9]{0,2}(?:(?:\.[0-9]{3})+|(?:,[0-9]{3})+)")
 
 
 class ExportacaoInvalida(Exception):
@@ -74,6 +75,9 @@ def ler_exportacao(caminho: str) -> list[dict]:
         linha = {coluna: celulas.get(posicao[coluna], "") for coluna in COLUNAS}
         if _vazio(linha[ANUNCIO]):
             raise ExportacaoInvalida(f'A linha {numero} da planilha não tem "{ANUNCIO}".')
+        if not _so_digitos(linha[ANUNCIO]):
+            # Uma linha de "Total" no fim da planilha dobraria a soma.
+            raise ExportacaoInvalida(_nao_e_inteiro(numero, ANUNCIO, linha[ANUNCIO]))
         linha[UNIDADES] = _inteiro(linha[UNIDADES], numero)
         resultado.append(linha)
     return resultado
@@ -83,11 +87,18 @@ def _inteiro(texto, numero_da_linha):
     # Unidades são inteiras: em um texto como "1.234" ou "1,234", o separador é de milhar.
     if COM_MILHAR.fullmatch(texto) and not isinstance(texto, NumeroQuebrado):
         texto = texto.replace(".", "").replace(",", "")
-    if not (texto.isascii() and texto.isdigit()):
-        valor = " ".join(texto.split())  # a mensagem fica em uma linha só
-        raise ExportacaoInvalida(
-            f'Na linha {numero_da_linha} da planilha, "{UNIDADES}" não é um número inteiro: "{valor}".')
+    if not _so_digitos(texto):
+        raise ExportacaoInvalida(_nao_e_inteiro(numero_da_linha, UNIDADES, texto))
     return int(texto)
+
+
+def _so_digitos(texto):
+    return texto.isascii() and texto.isdigit()
+
+
+def _nao_e_inteiro(numero_da_linha, coluna, texto):
+    valor = " ".join(texto.split())  # a mensagem fica em uma linha só
+    return f'Na linha {numero_da_linha} da planilha, "{coluna}" não é um número inteiro: "{valor}".'
 
 
 def _localizar_colunas(cabecalho):

@@ -113,6 +113,10 @@ class Consolidar(unittest.TestCase):
         linhas = [linha("1", 0, sku_pai="ZERO"), linha("2", 3, sku_pai="TRES")]
         self.assertEqual([s.sku for s in consolidar(linhas)], ["TRES", "ZERO"])
 
+    def test_skus_with_different_case_are_not_merged(self):
+        linhas = [linha("1", 4, sku_pai="BONE-01"), linha("2", 3, sku_pai="bone-01")]
+        self.assertEqual(consolidar(linhas), [("BONE-01", 4, "1"), ("bone-01", 3, "2")])
+
     def test_listings_with_no_sku_are_not_merged(self):
         linhas = [linha("1", 4), linha("2", 3)]
         self.assertEqual([(s.unidades, s.id_anuncio) for s in consolidar(linhas)], [(4, "1"), (3, "2")])
@@ -164,7 +168,7 @@ class LerExportacao(ComPasta):
         self.assertIn(UNIDADES, str(e.exception))
 
     def test_units_that_are_not_a_whole_number_stop_with_the_row(self):
-        for valor in ("1.5", "12,34", "1.2345", "1234.567", "1.234 ,5", "-", "", "abc", -1, 2.5, 1.234):
+        for valor in ("0.123", "1.234,567", "1,234.567", "000.000", "1.5", "12,34", "1.2345", "1234.567", "1.234 ,5", "-", "", "abc", -1, 2.5, 1.234):
             with self.subTest(valor=valor):
                 dados = tabela([linha("1", 5, sku_pai="A"), linha("2", valor, sku_pai="B")])
                 with self.assertRaises(ExportacaoInvalida) as e:
@@ -182,6 +186,15 @@ class LerExportacao(ComPasta):
         with self.assertRaises(ExportacaoInvalida) as e:
             ler_exportacao(self.planilha(dados))
         self.assertIn("linha 3", str(e.exception))
+
+    def test_listing_id_that_is_not_digits_stops(self):
+        for texto in ("Total", "1001 e 1002", 1.5):
+            with self.subTest(texto=texto):
+                dados = tabela([linha("1", 5, sku_pai="A"), linha(texto, 5)])
+                with self.assertRaises(ExportacaoInvalida) as e:
+                    ler_exportacao(self.planilha(dados))
+                self.assertIn("linha 3", str(e.exception))
+                self.assertIn(str(texto), str(e.exception))
 
     def test_header_with_no_rows_stops(self):
         with self.assertRaises(ExportacaoInvalida):

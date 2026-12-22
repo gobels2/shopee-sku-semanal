@@ -37,21 +37,31 @@ No exemplo da imagem, a soma simples dá 29. O número certo é 17. Os dados sã
 git clone https://github.com/gobels2/shopee-sku-semanal "$HOME/.claude/skills/shopee-sku-semanal"
 ```
 
-Deu certo quando a pasta `~/.claude/skills/shopee-sku-semanal` existe e tem o arquivo `sku_unicos.py`.
+Para conferir, rode:
+
+```
+ls "$HOME/.claude/skills/shopee-sku-semanal"
+```
+
+Deu certo quando a lista mostra o arquivo `sku_unicos.py`.
 
 ### Nunca usou um terminal?
 
 **Windows**
 
 1. Aperte a tecla Windows, digite `powershell` e aperte Enter.
-2. Copie o bloco acima, clique com o botão direito na janela para colar e aperte Enter.
-3. Espere aparecer uma nova linha vazia. Se não apareceu a palavra `fatal`, deu certo.
+2. Copie o primeiro bloco acima, clique com o botão direito na janela para colar e aperte Enter.
+3. Espere aparecer uma nova linha vazia. Faça o mesmo com o segundo bloco e procure `sku_unicos.py` na lista.
+
+Se aparecer que o termo `git` não é reconhecido, falta o Git. Instale o [Git](https://git-scm.com/downloads), feche a janela, abra uma nova e repita os passos.
 
 **macOS**
 
 1. Aperte Command e Espaço, digite `terminal` e aperte Enter.
-2. Copie o bloco acima, aperte Command e V para colar e aperte Enter.
-3. Espere aparecer uma nova linha vazia. Se não apareceu a palavra `fatal`, deu certo.
+2. Copie o primeiro bloco acima, aperte Command e V para colar e aperte Enter.
+3. Espere aparecer uma nova linha vazia. Faça o mesmo com o segundo bloco e procure `sku_unicos.py` na lista.
+
+Se o terminal disser que não encontrou o `git`, ou pedir para instalar ferramentas de desenvolvedor, falta o Git. Instale, abra uma nova janela e repita os passos.
 
 ## Como usar
 
@@ -92,7 +102,7 @@ O CSV fica ao lado da exportação, com o mesmo nome e o final `.sku-unicos.csv`
 - Não entra na sua conta da Shopee. Você baixa a exportação.
 - Não lê a exportação em outro idioma. Os títulos das colunas precisam estar em português.
 - Não calcula receita, taxa nem margem. Só unidades de pedidos pagos.
-- Não adivinha. Se falta uma coluna, ou se as unidades de uma linha não são um número inteiro, ele para, diz o motivo em uma linha e não grava o CSV.
+- Não adivinha. Se falta uma coluna, ou se o ID ou as unidades de uma linha não são um número inteiro, ele para, diz o motivo em uma linha e não grava o CSV. Unidades escritas como `1.234` ou `1,234` valem 1234, porque o separador é de milhar.
 - Não junta SKUs escritos de forma diferente. `BONE-01` e `bone-01` são dois SKUs.
 - Não controla o Excel. Ao abrir o CSV, o Excel tira os zeros à esquerda de um SKU que só tem números.
 

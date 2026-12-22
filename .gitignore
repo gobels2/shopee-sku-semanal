@@ -30,3 +30,6 @@ desktop.ini
 .idea/
 .vscode/
 *.swp
+
+# The output of the README example
+/teste.csv

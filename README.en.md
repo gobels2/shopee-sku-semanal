@@ -37,21 +37,31 @@ In the example of the picture, the plain sum gives 29. The correct number is 17.
 git clone https://github.com/gobels2/shopee-sku-semanal "$HOME/.claude/skills/shopee-sku-semanal"
 ```
 
-It worked when the folder `~/.claude/skills/shopee-sku-semanal` exists and holds the file `sku_unicos.py`.
+To check, run:
+
+```
+ls "$HOME/.claude/skills/shopee-sku-semanal"
+```
+
+It worked when the list shows the file `sku_unicos.py`.
 
 ### Never used a terminal?
 
 **Windows**
 
 1. Press the Windows key, type `powershell` and press Enter.
-2. Copy the block above, right-click in the window to paste it, and press Enter.
-3. Wait until the window shows a new empty line. If the word `fatal` did not appear, it worked.
+2. Copy the first block above, right-click in the window to paste it, and press Enter.
+3. Wait until the window shows a new empty line. Do the same with the second block and look for `sku_unicos.py` in the list.
+
+If the window says that the term `git` is not recognized, Git is missing. Install [Git](https://git-scm.com/downloads), close the window, open a new one and repeat the steps.
 
 **macOS**
 
 1. Press Command and Space, type `terminal` and press Enter.
-2. Copy the block above, press Command and V to paste it, and press Enter.
-3. Wait until the window shows a new empty line. If the word `fatal` did not appear, it worked.
+2. Copy the first block above, press Command and V to paste it, and press Enter.
+3. Wait until the window shows a new empty line. Do the same with the second block and look for `sku_unicos.py` in the list.
+
+If the terminal says that it did not find `git`, or asks to install developer tools, Git is missing. Install it, open a new window and repeat the steps.
 
 ## Use
 
@@ -92,7 +102,7 @@ The CSV goes beside the export, with the same name and the ending `.sku-unicos.c
 - It does not enter your Shopee account. You download the export.
 - It does not read the export in another language. The column titles must be in Portuguese.
 - It does not calculate revenue, fees or margin. Only units of paid orders.
-- It does not guess. If a column is missing, or if the units of a row are not a whole number, it stops, gives the reason in one line and writes no CSV.
+- It does not guess. If a column is missing, or if the ID or the units of a row are not a whole number, it stops, gives the reason in one line and writes no CSV. Units written as `1.234` or `1,234` are 1234, because the separator marks the thousands.
 - It does not merge SKUs with different spelling. `BONE-01` and `bone-01` are two SKUs.
 - It does not control Excel. When Excel opens the CSV, it removes the leading zeros of a SKU that has only digits.
 
