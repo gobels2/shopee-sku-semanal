@@ -124,7 +124,7 @@ Para rodar os testes: `python -m unittest`
 
 MIT. Veja [LICENSE](LICENSE).
 
-- Bricolage Grotesque: a fonte das imagens, licença SIL OFL 1.1
+Este projeto é independente. Ele não tem vínculo com a Shopee.
 
 O nome Ohna, a marca e a arte da capa não fazem parte da licença MIT.
 

@@ -124,7 +124,7 @@ To run the tests: `python -m unittest`
 
 MIT. See [LICENSE](LICENSE).
 
-- Bricolage Grotesque: the font in the pictures, SIL OFL 1.1 licence
+This project is independent. It has no connection with Shopee.
 
 The Ohna name, mark and cover art are not part of the MIT licence.
 
